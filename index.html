@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>For My Sky! 💘💖</title>
+    <style>
+        :root {
+            --bg-color: #fff0f3;
+            --pink-dark: #ff4d6d;
+            --rose-color: #c9184a;
+        }
+
+        body, html {
+            margin: 0; padding: 0; width: 100%; height: 100%;
+            overflow: hidden;
+            background: radial-gradient(circle, #fff0f3 0%, #ffccd5 100%);
+            font-family: 'Segoe UI', Tahoma, sans-serif;
+            cursor: crosshair;
+        }
+
+        #fireworks-canvas {
+            position: absolute; top: 0; left: 0;
+            pointer-events: none; z-index: 50;
+        }
+
+        /* --- Grand Message Animations --- */
+        #message {
+            position: absolute; top: 50%; left: 50%;
+            transform: translate(-50%, -50%) scale(0);
+            text-align: center; opacity: 0; z-index: 100;
+            background: rgba(255, 255, 255, 0.5);
+            backdrop-filter: blur(10px);
+            padding: 40px 60px; border-radius: 50px;
+            box-shadow: 0 0 50px rgba(255, 77, 109, 0.3);
+            pointer-events: none;
+            transition: all 1.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        #message.show {
+            opacity: 1;
+            transform: translate(-50%, -50%) scale(1);
+        }
+
+        h1 { color: var(--rose-color); font-size: clamp(2rem, 8vw, 3.5rem); margin: 0; }
+        p { color: var(--pink-dark); font-size: clamp(1rem, 5vw, 1.8rem); }
+
+        /* --- Mini Message Animations --- */
+        .mini-message {
+            position: absolute;
+            background: rgba(255, 255, 255, 0.6);
+            backdrop-filter: blur(6px);
+            padding: 15px 25px; border-radius: 25px;
+            color: var(--rose-color); font-weight: bold;
+            z-index: 60; box-shadow: 0 4px 15px rgba(255, 77, 109, 0.1);
+            animation: messageEntry 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+
+        .mini-message.exit {
+            animation: messageExit 0.5s ease-in forwards;
+        }
+
+        @keyframes messageEntry {
+            0% { transform: scale(0) rotate(-10deg); opacity: 0; }
+            100% { transform: scale(1) rotate(0deg); opacity: 1; }
+        }
+
+        @keyframes messageExit {
+            0% { transform: scale(1); opacity: 1; }
+            100% { transform: scale(0.5) translateY(-20px); opacity: 0; }
+        }
+
+        /* --- Photo Frame Animations --- */
+        .photo-frame {
+            position: absolute; width: 140px; height: 170px;
+            background: white; padding: 10px 10px 25px 10px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            z-index: 5; opacity: 0;
+            transform: scale(1.5) rotate(var(--r));
+            transition: all 1s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+        }
+
+        .photo-frame.drop {
+            opacity: 1;
+            transform: scale(1) rotate(var(--r));
+        }
+        
+        .photo-frame img { width: 100%; height: 100%; object-fit: cover; }
+
+        /* --- Flower & Sparkle --- */
+        .flower {
+            position: absolute; transform-origin: bottom center;
+            animation: bloom 1s ease-out forwards, sway 4s ease-in-out infinite alternate;
+        }
+
+        @keyframes bloom {
+            0% { transform: scale(0); opacity: 0; }
+            100% { transform: scale(var(--s)); opacity: 1; }
+        }
+
+        @keyframes sway {
+            0% { transform: scale(var(--s)) rotate(-5deg); }
+            100% { transform: scale(var(--s)) rotate(5deg); }
+        }
+
+        .ambient-sparkle {
+            position: absolute; background: white; border-radius: 50%;
+            pointer-events: none; box-shadow: 0 0 10px white, 0 0 20px #ffb3c1;
+            animation: twinkle var(--d) linear infinite;
+        }
+
+        @keyframes twinkle {
+            0% { transform: translateY(0) scale(0); opacity: 0; }
+            50% { opacity: 1; transform: translateY(-50px) scale(1); }
+            100% { transform: translateY(-100px) scale(0); opacity: 0; }
+        }
+    </style>
+</head>
+<body onclick="handleClick(event)">
+
+    <canvas id="fireworks-canvas"></canvas>
+    <div id="message">
+        <h1>Happy Valentine's Day!</h1>
+        <p>Will you be my Valentine?</p>
+    </div>
+
+    <script>
+        const music = new Audio('Love_Letter.mp3');
+        music.loop = true;
+        let isMusicPlaying = false;
+
+        const shortMessages = [
+            " ✨ Every day is brighter with you... ✨",
+            "💖Te amo mi amor ❤️",
+            "I love the way we share our laughs together 😊",
+            "🏠You're my home and my adventure 🌍",
+            "I appreciate and love all your efforts 🌸",
+            "🌎You are my favorite person in the world 🌏",
+            "I'm so happy to be with you everyday 💘",
+            "Ready for the surprise? Click one more! 🎉"
+        ];
+
+        const canvas = document.getElementById('fireworks-canvas');
+        const ctx = canvas.getContext('2d');
+        const messageBox = document.getElementById('message');
+        let flowerCount = 0;
+        let fireworks = [];
+        let grandFinaleTriggered = false;
+
+        function resize() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resize);
+        resize();
+
+        function createAmbientSparkle() {
+            const s = document.createElement('div');
+            s.className = 'ambient-sparkle';
+            const size = Math.random() * 5 + 2;
+            const duration = Math.random() * 3 + 2;
+            s.style.width = size + 'px';
+            s.style.height = size + 'px';
+            s.style.left = Math.random() * 100 + 'vw';
+            s.style.top = Math.random() * 100 + 'vh';
+            s.style.setProperty('--d', duration + 's');
+            document.body.appendChild(s);
+            setTimeout(() => s.remove(), duration * 1000);
+        }
+        setInterval(createAmbientSparkle, 150);
+
+        function handleClick(e) {
+            if (!isMusicPlaying) {
+                music.play().then(() => { isMusicPlaying = true; }).catch(err => {});
+            }
+
+            createFlower(e.clientX, e.clientY);
+            createFirework(e.clientX, e.clientY);
+            flowerCount++;
+
+            if (flowerCount >= 2 && flowerCount <= 9 && !grandFinaleTriggered) {
+                showRandomMessage(shortMessages[flowerCount - 2]);
+            }
+
+            if (flowerCount >= 10 && !grandFinaleTriggered) {
+                triggerGrandFinale();
+            }
+        }
+
+        function showRandomMessage(text) {
+            const msg = document.createElement('div');
+            msg.className = 'mini-message';
+            msg.innerText = text;
+            const randX = Math.random() * 60 + 10; 
+            const randY = Math.random() * 60 + 10; 
+            msg.style.left = randX + 'vw';
+            msg.style.top = randY + 'vh';
+            document.body.appendChild(msg);
+        }
+
+        function triggerGrandFinale() {
+            grandFinaleTriggered = true;
+            
+            // --- Exit Animation for Mini Messages ---
+            document.querySelectorAll('.mini-message').forEach(m => {
+                m.classList.add('exit');
+                setTimeout(() => m.remove(), 500); // Wait for exit animation
+            });
+
+            // --- Entry Animation for Grand Message ---
+            setTimeout(() => {
+                messageBox.classList.add('show');
+                createCollage();
+                fillPageWithFlowers();
+            }, 600);
+        }
+
+        function fillPageWithFlowers() {
+            const rect = messageBox.getBoundingClientRect();
+            const padding = 70; 
+            for (let i = 0; i < 200; i++) {
+                setTimeout(() => {
+                    const x = Math.random() * window.innerWidth;
+                    const y = Math.random() * window.innerHeight;
+                    const isInsideText = (
+                        x > rect.left - padding && x < rect.right + padding && 
+                        y > rect.top - padding && y < rect.bottom + padding
+                    );
+                    if (!isInsideText) {
+                        createFlower(x, y);
+                        if(i % 8 === 0) createFirework(x, y);
+                    }
+                }, i * 20);
+            }
+        }
+
+        function createFlower(x, y) {
+            const flower = document.createElement('div');
+            flower.className = 'flower';
+            const size = 0.4 + Math.random() * 1.4;
+            flower.style.setProperty('--s', size);
+            flower.style.left = x + 'px';
+            flower.style.top = y + 'px';
+            const isTulip = Math.random() > 0.5;
+            const hue = 330 + Math.random() * 30;
+            flower.innerHTML = isTulip ? 
+                `<svg width="50" height="80" viewBox="0 0 100 150">
+                    <path d="M50,150 L50,80" stroke="#2d6a4f" stroke-width="4" />
+                    <path d="M50,80 C20,80 10,40 30,10 C50,40 50,40 50,40 C50,40 50,40 70,10 C90,40 80,80 50,80" fill="hsl(${hue}, 80%, 60%)" />
+                </svg>` :
+                `<svg width="50" height="80" viewBox="0 0 100 150">
+                    <path d="M50,150 L50,80" stroke="#1b4332" stroke-width="4" />
+                    <circle cx="50" cy="50" r="30" fill="hsl(${hue}, 70%, 50%)" />
+                    <circle cx="40" cy="45" r="22" fill="hsl(${hue}, 80%, 65%)" />
+                    <circle cx="60" cy="45" r="18" fill="hsl(${hue}, 90%, 75%)" />
+                </svg>`;
+            document.body.appendChild(flower);
+        }
+
+        function createCollage() {
+            const locs = [{t:'8%', l:'8%'}, {t:'8%', l:'80%'}, {t:'75%', l:'8%'}, {t:'75%', l:'80%'}, {t:'41%', l:'4%'}, {t:'41%', l:'86%'}];
+            const img = ['1.jpeg', '2.jpeg', '3.jpg', '4.jpeg', '5.jpg', '6.jpeg'];
+            
+            locs.forEach((pos, i) => {
+                setTimeout(() => {
+                    const f = document.createElement('div');
+                    f.className = 'photo-frame';
+                    const rotation = (Math.random() - 0.5) * 40;
+                    f.style.setProperty('--r', rotation + 'deg');
+                    f.style.top = pos.t; f.style.left = pos.l;
+                    f.innerHTML = `<img src="${img[i]}" alt="Memory">`;
+                    document.body.appendChild(f);
+                    
+                    // Trigger the drop animation
+                    setTimeout(() => f.classList.add('drop'), 100);
+                }, i * 400); // Stagger the "dropping" of photos
+            });
+        }
+
+        class Particle {
+            constructor(x, y, color) {
+                this.x = x; this.y = y; this.color = color;
+                this.v = { x: (Math.random()-0.5)*12, y: (Math.random()-0.5)*12 };
+                this.a = 1;
+            }
+            draw() {
+                ctx.globalAlpha = this.a;
+                ctx.beginPath(); ctx.arc(this.x, this.y, 2.5, 0, Math.PI*2);
+                ctx.fillStyle = this.color; ctx.fill();
+            }
+            update() { this.x += this.v.x; this.y += this.v.y; this.a -= 0.02; }
+        }
+
+        function createFirework(x, y) {
+            const cols = ['#ff85a1', '#ff4d6d', '#fff', '#ffb3c1'];
+            for (let i=0; i<20; i++) fireworks.push(new Particle(x, y, cols[Math.floor(Math.random()*cols.length)]));
+        }
+
+        function animate() {
+            ctx.clearRect(0,0,canvas.width,canvas.height);
+            fireworks = fireworks.filter(p => p.a > 0);
+            fireworks.forEach(p => { p.update(); p.draw(); });
+            requestAnimationFrame(animate);
+        }
+        animate();
+    </script>
+</body>
+</html>
